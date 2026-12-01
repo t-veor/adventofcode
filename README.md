@@ -51,3 +51,8 @@ that compiles and executes itself if you run `./filename.c`, but otherwise they
 are self-contained and you should be able to just run
 `gcc filename.c && ./a.out` in the right directory (other compilers are
 available).
+
+## AI Use
+
+AI has not and will not be used for any of the solutions. This includes code
+generation, research, or ideation. All solutions are entirely human-written.
