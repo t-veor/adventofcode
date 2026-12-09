@@ -25,7 +25,7 @@ impl<T> DenseGrid<T> {
 
         for i in 0..len {
             let y = i / width;
-            let x = i % height;
+            let x = i % width;
             grid.push(init(ivec2(x as _, y as _)));
         }
 
@@ -125,7 +125,7 @@ impl<T> DenseGrid<T> {
         self.grid.chunks_exact(self.width() as usize)
     }
 
-    pub fn coords(&self) -> impl Iterator<Item = IVec2> {
+    pub fn coords(&self) -> impl Iterator<Item = IVec2> + 'static {
         let (width, height) = self.size;
         (0..height).flat_map(move |y| (0..width).map(move |x| ivec2(x, y)))
     }
