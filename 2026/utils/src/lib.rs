@@ -2,6 +2,7 @@ pub mod cycle_detection;
 pub mod discrete_math;
 pub mod disjoint_set;
 pub mod grid;
+pub mod linear_algebra;
 pub mod parse;
 pub mod pathfinding;
 
