@@ -1,7 +1,6 @@
 use utils::{
-    glam::IVec2,
     grid::{DenseGrid, OrthoDir, von_neumann_neighbors},
-    pathfinding::{a_star, dijkstra},
+    pathfinding::a_star,
     read_input_file,
 };
 
@@ -13,48 +12,46 @@ fn parse(input: &str) -> Vec<DenseGrid<char>> {
         .unwrap()
 }
 
-fn simple_pathfind(grid: &DenseGrid<char>) -> (Vec<i64>, Vec<IVec2>) {
-    let starts: Vec<_> = grid
+fn bfs_distances(grid: &DenseGrid<char>) -> DenseGrid<i32> {
+    let mut dist = DenseGrid::new(grid.size(), |_| i32::MAX);
+
+    let ends: Vec<_> = grid
         .items()
-        .filter_map(|(pos, &val)| (val == '@').then_some(pos))
+        .filter_map(|(pos, &val)| (val == 'S').then_some(pos))
         .collect();
 
-    let mut lengths = Vec::with_capacity(starts.len());
-    let mut ends = Vec::with_capacity(starts.len());
+    let mut frontier = ends;
+    let mut next_frontier = Vec::new();
 
-    for start in starts {
-        let (len, path) = dijkstra(
-            start,
-            |p| grid.get(*p) == Some(&'S'),
-            |p| {
-                von_neumann_neighbors(*p)
-                    .into_iter()
-                    .filter(|n| !matches!(grid.get(*n), Some('#') | None))
-                    .map(|p| (1, p))
-                    .collect()
-            },
-        )
-        .unwrap();
+    let mut d = 0;
+    while !frontier.is_empty() {
+        while let Some(p) = frontier.pop() {
+            if matches!(grid.get(p), Some('#') | None) || dist[p] < i32::MAX {
+                continue;
+            }
 
-        lengths.push(len);
-        ends.push(path.last().copied().unwrap());
+            dist[p] = d;
+            for n in von_neumann_neighbors(p) {
+                next_frontier.push(n);
+            }
+        }
+
+        std::mem::swap(&mut frontier, &mut next_frontier);
+        d += 1;
     }
 
-    (lengths, ends)
+    dist
 }
 
-fn simultaneous_pathfind(grid: &DenseGrid<char>, goals: &[IVec2]) -> i64 {
+fn simultaneous_pathfind(grid: &DenseGrid<char>, dist: &DenseGrid<i32>) -> i64 {
     let starts: Vec<_> = grid
         .items()
         .filter_map(|(pos, &val)| (val == '@').then_some(pos))
         .collect();
-
-    assert!(!starts.is_empty());
-    assert!(starts.len() == goals.len());
 
     let (length, _) = a_star(
         starts,
-        |ps| ps.iter().all(|&p| grid.get(p) == Some(&'S')),
+        |ps| ps.iter().all(|&p| dist[p] == 0),
         |ps| {
             let mut children = Vec::with_capacity(4);
 
@@ -74,13 +71,7 @@ fn simultaneous_pathfind(grid: &DenseGrid<char>, goals: &[IVec2]) -> i64 {
 
             children
         },
-        |ps| {
-            ps.iter()
-                .zip(goals)
-                .map(|(&a, &b)| a.manhattan_distance(b) as i64)
-                .max()
-                .unwrap()
-        },
+        |ps| ps.iter().map(|&p| dist[p] as i64).max().unwrap(),
     )
     .unwrap();
 
@@ -90,18 +81,22 @@ fn simultaneous_pathfind(grid: &DenseGrid<char>, goals: &[IVec2]) -> i64 {
 fn star1(grids: &[DenseGrid<char>]) -> i64 {
     grids
         .iter()
-        .map(simple_pathfind)
-        .map(|(lengths, _)| lengths.into_iter().sum::<i64>())
+        .map(|grid| {
+            let dist = bfs_distances(grid);
+            grid.items()
+                .filter_map(|(pos, &val)| (val == '@').then_some(pos))
+                .map(|pos| dist[pos] as i64)
+                .sum::<i64>()
+        })
         .product()
 }
 
-// This just takes some crunching on my machine but it eventually finishes in ~7s
 fn star2(grids: &[DenseGrid<char>]) -> i64 {
     grids
         .iter()
         .map(|grid| {
-            let (_, goals) = simple_pathfind(grid);
-            simultaneous_pathfind(grid, &goals)
+            let dist = bfs_distances(grid);
+            simultaneous_pathfind(grid, &dist)
         })
         .product()
 }
